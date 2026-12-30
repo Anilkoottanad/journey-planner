@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task 3: Journey Planner in JavaScript</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:18px/1.5 system-ui,sans-serif;background:#f6efe6;color:#1f1630}
+main{max-width:36rem;margin:0 auto;padding:1rem}
+h1{font-size:1.5rem;line-height:1.25;color:#3b1f4a}
+label{display:block;font-weight:600;margin-top:.75rem}
+select,button{width:100%;min-height:48px;font:inherit;padding:.5rem;border:2px solid #3b1f4a;border-radius:8px;background:#fff}
+button{margin-top:1rem;background:#3b1f4a;color:#fff;cursor:pointer}
+:focus-visible{outline:3px solid #e0674f;outline-offset:3px}
+ul{list-style:none;padding:0}
+li{background:#fff;border:1px solid #d9d0e0;border-radius:10px;padding:.75rem;margin:.75rem 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Task 3: Journey Planner in JavaScript</h1>
+<p>Find direct Nadipaar boats. Timetable valid 1 January to 31 March 2027.</p>
+<form id="form">
+  <label for="from">From</label><select id="from"></select>
+  <label for="to">To</label><select id="to"></select>
+  <button type="submit">Show boats</button>
+</form>
+<div id="result" aria-live="polite"></div>
+</main>
+<script>
+const form = document.getElementById('form');
+const from = document.getElementById('from');
+const to = document.getElementById('to');
+const result = document.getElementById('result');
+let data;
+
+function minutes(time) {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function clock(time) {
+  const [h, m] = time.split(':').map(Number);
+  return h < 24 ? time : String(h - 24).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' (next day)';
+}
+
+function findBoats(start, end) {
+  const boats = [];
+  for (const trip of data.trips) {
+    const i = trip.stops.findIndex(s => s.jetty === start && s.dep);
+    if (i === -1) continue;
+    const stop = trip.stops.slice(i + 1).find(s => s.jetty === end && s.arr);
+    if (stop) boats.push({ trip, dep: trip.stops[i].dep, arr: stop.arr });
+  }
+  return boats.sort((a, b) => minutes(a.dep) - minutes(b.dep) || minutes(a.arr) - minutes(b.arr));
+}
+
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!data) return;
+  result.textContent = '';
+  if (from.value === to.value) {
+    add(result, 'p', 'From and To are the same place. Please choose two different jetties.');
+    return;
+  }
+  const boats = findBoats(from.value, to.value);
+  if (!boats.length) {
+    add(result, 'p', 'There is no direct boat between these two jetties.');
+    return;
+  }
+  add(result, 'h2', boats.length + ' direct boat(s)');
+  const list = add(result, 'ul', '');
+  for (const boat of boats) {
+    const route = data.routes.find(r => r.id === boat.trip.route);
+    const service = data.services.find(s => s.id === boat.trip.service);
+    const item = add(list, 'li', '');
+    add(item, 'strong', 'Departs ' + clock(boat.dep) + ', arrives ' + clock(boat.arr));
+    add(item, 'div', 'Route: ' + route.name);
+    add(item, 'div', 'Days: ' + service.label);
+  }
+});
+
+from.addEventListener('change', () => result.textContent = '');
+to.addEventListener('change', () => result.textContent = '');
+
+fetch('data/network.json')
+  .then(response => {
+    if (!response.ok) throw new Error(response.status);
+    return response.json();
+  })
+  .then(json => {
+    data = json;
+    for (const jetty of data.jetties) {
+      from.add(new Option(jetty.name, jetty.code));
+      to.add(new Option(jetty.name, jetty.code));
+    }
+    to.selectedIndex = 1;
+  })
+  .catch(() => result.textContent = 'The boat data could not be loaded. Please try again.');
+</script>
+</body>
+</html>
