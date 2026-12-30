@@ -1,6 +1,6 @@
 # Task 3: Journey Planner in JavaScript
 
-Live page: PASTE-YOUR-GITHUB-PAGES-LINK
+Live page: https://anilkoottanad.github.io/journey-planner/
 
 ## How does the program find a boat?
 
